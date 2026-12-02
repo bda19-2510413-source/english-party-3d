@@ -105,11 +105,11 @@
     </div>
 
     <!-- ========================================== -->
+    <!-- 미니게임 1: 폭탄 해체하기 HUD -->
+    <!-- ========================================== -->
     <div id="bomb-game-overlay" class="hidden fixed inset-0 z-50 pointer-events-none flex flex-col justify-between">
-        <!-- 분할 화면 경계선 & 플레이어 이름/점수 배지 컨테이너 -->
         <div id="bomb-split-labels" class="fixed inset-0 pointer-events-none"></div>
 
-        <!-- 상단 타이머 & 안내 배너 -->
         <div class="relative z-20 flex flex-col items-center pt-4 px-4">
             <div class="glass-panel rounded-full px-6 py-2 flex items-center gap-4 shadow-xl border-2 border-rose-400">
                 <span class="text-2xl">💣</span>
@@ -120,7 +120,6 @@
             </div>
         </div>
 
-        <!-- 중앙 하단: 내 폭탄 해체 영단어 타이핑 패널 -->
         <div id="bomb-typing-panel" class="hidden relative z-20 mx-auto mb-8 w-full max-w-md px-4 pointer-events-auto">
             <div class="glass-panel rounded-3xl p-5 text-center border-4 border-amber-400 shadow-2xl">
                 <div class="flex items-center justify-between text-xs font-black text-slate-500 mb-1">
@@ -139,7 +138,6 @@
             </div>
         </div>
 
-        <!-- 결과 순위표 모달 -->
         <div id="bomb-result-panel" class="hidden relative z-30 m-auto w-full max-w-md px-4 pointer-events-auto">
             <div class="glass-panel rounded-3xl p-6 text-center border-4 border-indigo-400 shadow-2xl">
                 <div class="text-4xl mb-1">🏆</div>
@@ -157,7 +155,7 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- 미니게임 2: 영어 문법 벽 돌파 (공통 단일 화면) HUD -->
+    <!-- 미니게임 2: 영어 문법 벽 돌파 HUD -->
     <!-- ========================================== -->
     <div id="wall-game-overlay" class="hidden fixed inset-0 z-50 pointer-events-none flex flex-col justify-between">
         <div class="relative z-20 flex flex-col items-center pt-3 px-4 gap-2">
@@ -168,7 +166,6 @@
                     <span id="wall-timer-text">10.0</span>s
                 </div>
             </div>
-            <!-- 상단 문법 문제 요약 & 좌/우 선택지 카드 -->
             <div class="glass-panel rounded-2xl px-5 py-2.5 text-center shadow-lg max-w-xl w-full">
                 <div id="wall-question-text" class="font-black text-slate-900 text-base md:text-lg mb-1">Q1. She ___ to school.</div>
                 <div class="flex items-center justify-between gap-3 text-sm font-black">
@@ -176,11 +173,9 @@
                     <span id="wall-right-label" class="flex-1 bg-rose-500 text-white py-1 px-3 rounded-xl">goes ▶</span>
                 </div>
             </div>
-            <!-- 생존자 배지 목록 -->
             <div id="wall-alive-list" class="flex flex-wrap justify-center gap-1.5"></div>
         </div>
 
-        <!-- 결과 순위표 모달 -->
         <div id="wall-result-panel" class="hidden relative z-30 m-auto w-full max-w-md px-4 pointer-events-auto">
             <div class="glass-panel rounded-3xl p-6 text-center border-4 border-indigo-400 shadow-2xl">
                 <div class="text-4xl mb-1">🏆</div>
@@ -210,7 +205,6 @@
             <div id="rhythm-live-scores" class="flex flex-wrap justify-center gap-1.5"></div>
         </div>
 
-        <!-- 하단 리듬 타이밍 바 & 단어 타이핑 HUD -->
         <div id="rhythm-play-hud" class="hidden relative z-20 mx-auto mb-6 w-full max-w-xl px-4">
             <div class="glass-panel rounded-3xl p-4 text-center border-4 border-amber-400 shadow-2xl">
                 <div class="flex items-center justify-between text-xs font-black text-slate-600 mb-1.5">
@@ -218,9 +212,7 @@
                     <span id="rhythm-combo-text" class="text-rose-500">KEEP BEAT!</span>
                     <span>점수: <strong id="rhythm-my-score" class="text-indigo-700 text-base">0</strong></span>
                 </div>
-                <!-- 알파벳 슬롯 -->
                 <div id="rhythm-letter-slots" class="flex items-center justify-center gap-2 mb-3"></div>
-                <!-- 리듬 노트 슬라이더 트랙 (노트가 왼쪽 황금 판정 원에 닿을 때 키보드 입력!) -->
                 <div class="relative h-12 bg-slate-900/90 rounded-full border-2 border-indigo-400 overflow-hidden px-2">
                     <div class="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border-4 border-amber-400 bg-amber-300/30 flex items-center justify-center text-[10px] font-black text-amber-200">
                         HIT!
@@ -230,7 +222,6 @@
             </div>
         </div>
 
-        <!-- 결과 순위표 모달 -->
         <div id="rhythm-result-panel" class="hidden relative z-30 m-auto w-full max-w-md px-4 pointer-events-auto">
             <div class="glass-panel rounded-3xl p-6 text-center border-4 border-amber-400 shadow-2xl">
                 <div class="text-4xl mb-1">🏆</div>
@@ -241,6 +232,41 @@
                     파티 룸으로 돌아가기 🛋️
                 </button>
                 <div id="rhythm-guest-next-wait" class="hidden text-xs font-bold text-slate-500 py-2">
+                    방장이 다음 라운드로 이동할 때까지 대기 중... ⏳
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 신규 액션 & 서바이벌 4종 공용 HUD (풍선/빙판/유령/상어징검다리) -->
+    <!-- ========================================== -->
+    <div id="action-pack-overlay" class="hidden fixed inset-0 z-50 pointer-events-none flex flex-col justify-between">
+        <div class="relative z-20 flex flex-col items-center pt-3 px-4 gap-2">
+            <div class="glass-panel rounded-full px-6 py-2 flex items-center gap-4 shadow-xl border-2 border-emerald-400">
+                <span id="action-game-icon" class="text-2xl">🎈</span>
+                <span id="action-phase-banner" class="font-black text-slate-800 text-sm md:text-base">미니게임 준비!</span>
+                <div class="bg-emerald-600 text-white font-black text-lg px-4 py-0.5 rounded-full min-w-[74px] text-center">
+                    <span id="action-timer-text">30.0</span>s
+                </div>
+            </div>
+            <div id="action-prompt-card" class="glass-panel rounded-2xl px-5 py-2.5 text-center shadow-lg max-w-2xl w-full">
+                <div id="action-question-title" class="font-black text-slate-900 text-base md:text-xl">제시어</div>
+                <div id="action-question-sub" class="text-xs md:text-sm font-bold text-indigo-600 mt-0.5">안내 문구</div>
+            </div>
+            <div id="action-live-scores" class="flex flex-wrap justify-center gap-1.5"></div>
+        </div>
+
+        <div id="action-result-panel" class="hidden relative z-30 m-auto w-full max-w-md px-4 pointer-events-auto">
+            <div class="glass-panel rounded-3xl p-6 text-center border-4 border-emerald-400 shadow-2xl">
+                <div class="text-4xl mb-1">🏆</div>
+                <h2 id="action-result-title" class="text-2xl font-black text-slate-800 mb-1">미니게임 결과!</h2>
+                <p id="action-winner-desc" class="text-sm font-bold text-emerald-600 mb-4">승자를 발표합니다!</p>
+                <div id="action-ranking-list" class="space-y-2 mb-5 text-left"></div>
+                <button id="action-next-round-btn" type="button" onclick="finishActionPackMinigameToRoom()" class="hidden w-full jelly-btn bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 rounded-2xl shadow-lg">
+                    파티 룸으로 돌아가기 🛋️
+                </button>
+                <div id="action-guest-next-wait" class="hidden text-xs font-bold text-slate-500 py-2">
                     방장이 다음 라운드로 이동할 때까지 대기 중... ⏳
                 </div>
             </div>
@@ -344,13 +370,14 @@
     </div>
 
     <!-- 모듈 스크립트 로드 -->
-    <script src="sound-engine.js?v=9"></script>
-    <script src="character.js?v=9"></script>
-    <script src="world.js?v=9"></script>
-    <script type="module" src="firebase-sync.js?v=9"></script>
-    <script src="minigame-bomb.js?v=9"></script>
-    <script src="minigame-wall.js?v=9"></script>
-    <script src="minigame-rhythm.js?v=9"></script>
-    <script src="main.js?v=9"></script>
+    <script src="sound-engine.js?v=14"></script>
+    <script src="character.js?v=14"></script>
+    <script src="world.js?v=14"></script>
+    <script type="module" src="firebase-sync.js?v=14"></script>
+    <script src="minigame-bomb.js?v=14"></script>
+    <script src="minigame-wall.js?v=14"></script>
+    <script src="minigame-rhythm.js?v=14"></script>
+    <script src="minigame-pack-action.js?v=14"></script>
+    <script src="main.js?v=14"></script>
 </body>
 </html>
