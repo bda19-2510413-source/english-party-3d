@@ -1,5 +1,5 @@
 // ==========================================
-// 메인 컨트롤, UI, 파티 룸(소파 & 모니터 룰렛), 시상대 및 애니메이션 루프
+// 메인 컨트롤, UI, 파티 룸(소파 & 모니터 룰렛), 시상대 및 공통 미니게임 연결 루프
 // ==========================================
 let scene, camera, renderer;
 let lobbyGroup, partyRoomGroup, bombGameGroup, awardCeremonyGroup;
@@ -26,17 +26,23 @@ window.currentRoomInfo = null;
 window.hasPlayedFirstRound = false;
 window.isAwardCeremonyActive = false;
 
-let gamePhase = 'LOBBY'; // 'LOBBY' | 'PARTY_ROOM' | 'MINIGAME_BOMB' | 'MINIGAME_WALL' | 'MINIGAME_RHYTHM' | 'AWARD_CEREMONY'
+let gamePhase = 'LOBBY';
 let phaseTimer = 0;
 let awardCeremonyActors = [];
 let awardConfetti = [];
 
+// 현재 가동 중인 7종 미니게임 라인업 (기존 3종 + 신규 액션/서바이벌 4종)
 const ROULETTE_GAMES = [
-    { id: 'BOMB_DEFUSAL', icon: '💣', title: 'BOMB DEFUSAL', subtitle: '폭탄 해체하기 (영단어 타이핑!)', color: '#ff4757' },
-    { id: 'GRAMMAR_WALL', icon: '🧱', title: 'GRAMMAR WALL', subtitle: '영어 문법 벽 돌파 (정답 줄 서기!)', color: '#1e90ff' },
-    { id: 'RHYTHM_STAGE', icon: '🎤', title: 'RHYTHM STAGE', subtitle: '스타디움 리듬 스테이지 (박자 타이핑!)', color: '#ff9f43' }
+    { id: 'BOMB_DEFUSAL',  icon: '💣', title: 'BOMB DEFUSAL',  subtitle: '폭탄 해체하기 (영단어 타이핑!)',       color: '#ff4757' },
+    { id: 'GRAMMAR_WALL',  icon: '🧱', title: 'GRAMMAR WALL',  subtitle: '영어 문법 벽 돌파 (정답 줄 서기!)',   color: '#1e90ff' },
+    { id: 'RHYTHM_STAGE',  icon: '🎤', title: 'RHYTHM STAGE',  subtitle: '스타디움 리듬 스테이지 (박자 타이핑!)', color: '#ff9f43' },
+    { id: 'BALLOON_POP',   icon: '🎈', title: 'BALLOON POP',   subtitle: '영어 풍선 터뜨리기 (단어 펀치!)',     color: '#ff6b81' },
+    { id: 'ICE_TILE_DROP', icon: '🧊', title: 'ICE TILE DROP', subtitle: '무너지는 빙판 퀴즈 (문법 서바이벌!)', color: '#00a8ff' },
+    { id: 'GHOST_HUNT',    icon: '👻', title: 'GHOST HUNT',    subtitle: '유령의 집 손전등 찾기 (알파벳 포획!)', color: '#8c7ae6' },
+    { id: 'SHARK_BRIDGE',  icon: '🦈', title: 'SHARK BRIDGE',  subtitle: '상어 피하기 징검다리 (스펠링 점프!)', color: '#0097e6' }
 ];
-let rouletteState = 'IDLE'; // 'IDLE' | 'SPINNING' | 'DONE'
+let playedGameIdsThisMatch = new Set();
+let rouletteState = 'IDLE';
 let rouletteOffset = 0;
 let rouletteSpeed = 0;
 let rouletteTargetOffset = 0;
@@ -91,6 +97,10 @@ function handleShoveAttack() {
     if (isSelectingCharacter) return;
     if (gamePhase === 'MINIGAME_WALL' && typeof window.handleWallLocalShove === 'function') {
         window.handleWallLocalShove();
+        return;
+    }
+    if (window.isActionPackMinigameActive && typeof window.handleActionPackLocalAction === 'function') {
+        window.handleActionPackLocalAction('SHOVE');
         return;
     }
     if (gamePhase !== 'LOBBY' || !playerChameleon) return;
@@ -216,7 +226,7 @@ window.onMinigameFinishedPlayersUpdated = function(finishedMap) {
     const doneCount = members.filter(m => Boolean(finishedMap[m.id])).length;
     const isFinalRound = window.currentRoomInfo && (window.currentRoomInfo.currentRound >= window.currentRoomInfo.totalRounds);
 
-    ['bomb-next-round-btn', 'wall-next-round-btn', 'rhythm-next-round-btn'].forEach(btnId => {
+    ['bomb-next-round-btn', 'wall-next-round-btn', 'rhythm-next-round-btn', 'action-next-round-btn'].forEach(btnId => {
         const btn = document.getElementById(btnId);
         if (!btn) return;
         if (allDone) {
@@ -512,6 +522,7 @@ async function createTeamAndEnterRoom() {
     };
     window.currentRoomInfo = currentRoomInfo;
     window.hasPlayedFirstRound = false;
+    playedGameIdsThisMatch.clear();
 
     if (window.syncCreateRoom) {
         await window.syncCreateRoom(currentRoomInfo, hostMember);
@@ -555,6 +566,7 @@ async function submitJoinRoom() {
         };
         window.currentRoomInfo = currentRoomInfo;
         window.hasPlayedFirstRound = false;
+        playedGameIdsThisMatch.clear();
     }
 
     closeModal();
@@ -588,7 +600,6 @@ function syncPartyRoomCharacters() {
             charObj.seatHopTimer = 0.55;
         }
         charObj.group.position.set(seatX, 0.72, -2.25);
-        // 앞(카메라 쪽)을 바라보고 소파에 앉는 기본 자세
         charObj.group.rotation.y = 0;
         charObj.leftLeg.rotation.x = -Math.PI / 2;
         charObj.rightLeg.rotation.x = -Math.PI / 2;
@@ -646,6 +657,7 @@ function startPartySequence() {
     lobbyGroup.visible = false;
     partyRoomGroup.visible = true;
     if (bombGameGroup) bombGameGroup.visible = false;
+    if (typeof actionPackGroup !== 'undefined' && actionPackGroup) actionPackGroup.visible = false;
     if (awardCeremonyGroup) awardCeremonyGroup.visible = false;
     window.isAwardCeremonyActive = false;
     document.getElementById('award-ceremony-overlay').classList.add('hidden');
@@ -687,9 +699,17 @@ function triggerRouletteSpin() {
     if (currentRoomInfo && currentRoomInfo.role !== 'HOST') return;
 
     const total = ROULETTE_GAMES.length;
-    const targetIdx = Math.floor(Math.random() * total);
+    // 한 사이클이 끝날 때까지 이미 나온 게임은 중복 추첨 방지
+    let candidates = ROULETTE_GAMES.map((_, i) => i).filter(i => !playedGameIdsThisMatch.has(ROULETTE_GAMES[i].id));
+    if (candidates.length === 0) {
+        playedGameIdsThisMatch.clear();
+        candidates = ROULETTE_GAMES.map((_, i) => i);
+    }
+    const targetIdx = candidates[Math.floor(Math.random() * candidates.length)];
+    playedGameIdsThisMatch.add(ROULETTE_GAMES[targetIdx].id);
+
     const currentBase = Math.floor(rouletteOffset);
-    rouletteTargetOffset = currentBase + total * 5 + ((targetIdx - (currentBase % total) + total) % total);
+    rouletteTargetOffset = currentBase + total * 4 + ((targetIdx - (currentBase % total) + total) % total);
     rouletteState = 'SPINNING';
     lastRouletteTickSlot = -1;
     updatePartyRoomHUD();
@@ -702,7 +722,7 @@ function triggerRouletteSpin() {
 window.startRemoteRouletteSpin = function(targetIdx) {
     const total = ROULETTE_GAMES.length;
     const currentBase = Math.floor(rouletteOffset);
-    rouletteTargetOffset = currentBase + total * 5 + ((targetIdx - (currentBase % total) + total) % total);
+    rouletteTargetOffset = currentBase + total * 4 + ((targetIdx - (currentBase % total) + total) % total);
     rouletteState = 'SPINNING';
     lastRouletteTickSlot = -1;
     updatePartyRoomHUD();
@@ -719,6 +739,8 @@ function triggerStartSelectedMinigame() {
         window.enterGrammarWallMinigame(Date.now());
     } else if (gameId === 'RHYTHM_STAGE' && typeof window.enterRhythmStageMinigame === 'function') {
         window.enterRhythmStageMinigame(Date.now());
+    } else if (['BALLOON_POP', 'ICE_TILE_DROP', 'GHOST_HUNT', 'SHARK_BRIDGE'].includes(gameId) && typeof window.enterActionPackMinigame === 'function') {
+        window.enterActionPackMinigame(gameId, Date.now());
     } else if (typeof window.enterBombDefusalMinigame === 'function') {
         window.enterBombDefusalMinigame();
     }
@@ -769,7 +791,7 @@ function returnToLobby() {
 
 function attachMedalToCharacter(charObj, rankIndex) {
     if (!charObj || !charObj.bodyPivot) return;
-    const medalColors = [0xffd32a, 0xdcdde1, 0xcd6133]; // 금, 은, 동
+    const medalColors = [0xffd32a, 0xdcdde1, 0xcd6133];
     const ribbonColors = [0xff4757, 0x1e90ff, 0x2ed573];
     const mColor = medalColors[rankIndex];
     const rColor = ribbonColors[rankIndex];
@@ -813,6 +835,7 @@ window.enterAwardCeremony = function() {
     if (bombGameGroup) bombGameGroup.visible = false;
     if (typeof wallGameGroup !== 'undefined' && wallGameGroup) wallGameGroup.visible = false;
     if (typeof rhythmGameGroup !== 'undefined' && rhythmGameGroup) rhythmGameGroup.visible = false;
+    if (typeof actionPackGroup !== 'undefined' && actionPackGroup) actionPackGroup.visible = false;
     awardCeremonyGroup.visible = true;
 
     scene.background = new THREE.Color(0x1b1464);
@@ -934,6 +957,7 @@ window.enterAwardCeremony = function() {
 
 function restartSameParty() {
     if (window.currentRoomInfo && window.currentRoomInfo.role !== 'HOST') return;
+    playedGameIdsThisMatch.clear();
     if (window.currentRoomInfo) {
         window.currentRoomInfo.currentRound = 1;
         window.currentRoomInfo.members.forEach(m => { m.points = 0; });
@@ -947,6 +971,7 @@ function restartSameParty() {
 window.exitAwardCeremonyToRoom = function() {
     window.isAwardCeremonyActive = false;
     window.hasPlayedFirstRound = false;
+    playedGameIdsThisMatch.clear();
     if (window.PartySound) window.PartySound.stopBGM();
     document.getElementById('award-ceremony-overlay').classList.add('hidden');
     if (awardCeremonyGroup) awardCeremonyGroup.visible = false;
@@ -960,6 +985,7 @@ window.exitAwardCeremonyToRoom = function() {
 function leaveAwardToLobby() {
     window.isAwardCeremonyActive = false;
     window.hasPlayedFirstRound = false;
+    playedGameIdsThisMatch.clear();
     if (window.PartySound) window.PartySound.stopBGM();
     document.getElementById('award-ceremony-overlay').classList.add('hidden');
     if (awardCeremonyGroup) awardCeremonyGroup.visible = false;
@@ -1033,7 +1059,9 @@ function setupControls() {
                 }
                 break;
             case 'Space':
-                if (gamePhase === 'LOBBY') {
+                if (window.isActionPackMinigameActive && typeof window.handleActionPackLocalAction === 'function') {
+                    window.handleActionPackLocalAction('JUMP');
+                } else if (gamePhase === 'LOBBY') {
                     if (isNearPortal) {
                         triggerInteraction();
                     } else {
@@ -1096,6 +1124,11 @@ function animate() {
 
     if (gamePhase === 'MINIGAME_RHYTHM' && typeof window.updateAndRenderRhythmMinigame === 'function') {
         window.updateAndRenderRhythmMinigame(dt, elapsed);
+        return;
+    }
+
+    if (window.isActionPackMinigameActive && typeof window.updateAndRenderActionPackMinigame === 'function') {
+        window.updateAndRenderActionPackMinigame(dt, elapsed);
         return;
     }
 
@@ -1264,7 +1297,6 @@ function animate() {
             ch.rightLeg.rotation.x = -Math.PI / 2 - Math.sin(elapsed * 5 + idx) * 0.12;
 
             if (rouletteState === 'IDLE') {
-                // 처음 입장 & 대기 중: 앞(카메라)을 보고 앉아서 여유롭게 흔들거리는 모션
                 ch.group.rotation.y += (0 - ch.group.rotation.y) * 8 * dt;
                 ch.headGroup.rotation.x = Math.sin(elapsed * 3 + idx) * 0.05;
                 ch.leftArm.rotation.z = 0.55;
@@ -1272,7 +1304,6 @@ function animate() {
                 ch.leftArm.rotation.x = -0.35;
                 ch.rightArm.rotation.x = -0.35;
             } else {
-                // 룰렛 돌아갈 때 & 당첨 시: 뒤쪽 TV 모니터를 돌아보며 기대·환호!
                 ch.group.rotation.y += (Math.PI - ch.group.rotation.y) * 8 * dt;
                 ch.headGroup.rotation.x = 0.26;
                 if (rouletteState === 'DONE') {
@@ -1304,11 +1335,9 @@ function animate() {
         }
 
         if (rouletteState === 'SPINNING' || rouletteState === 'DONE') {
-            // 룰렛 돌릴 때만 대형 TV 모니터로 줌인 확대!
             camera.position.lerp(new THREE.Vector3(0, 6.2, 0.2), 3.6 * dt);
             camera.lookAt(0, 6.35, -6.2);
         } else {
-            // 처음 입장 & 대기 시: 소파에 앉은 전체 모습과 TV가 함께 보이는 전체 풀샷 구도
             camera.position.lerp(new THREE.Vector3(0, 4.4, 7.6), 4.0 * dt);
             camera.lookAt(0, 3.6, -4.5);
         }
@@ -1318,7 +1347,7 @@ function animate() {
 }
 
 window.onload = function () {
-    console.log("13");
+    console.log("14");
     initScene();
     initCharacterSelectUI();
     setupControls();
