@@ -546,7 +546,56 @@ function setupGhostHuntArena() {
             new THREE.CylinderGeometry(0.22, 0.32, 2.2, 10),
             new THREE.MeshStandardMaterial({ color: 0x2f3542 })
         );
-        // 꼬리 달린 입체 유령 3D 메시 (반구 머리 + 물결 스커트 + 팔 + 빛나는 눈 + 유령 꼬리)
+        stand.position.set(cp.x, 1.1, cp.z);
+
+        const flame = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 10, 10),
+            new THREE.MeshBasicMaterial({ color: 0xffa502 })
+        );
+        flame.position.set(cp.x, 2.35, cp.z);
+
+        const pLight = new THREE.PointLight(0xff9f43, 0.85, 11);
+        pLight.position.set(cp.x, 2.6, cp.z);
+        actionPackGroup.add(stand, flame, pLight);
+    });
+
+    // 플레이어를 따라다니는 손전등 스포트라이트 & 빛 원뿔
+    ghostSpotlight = new THREE.PointLight(0xfff2cc, 2.4, 10.5);
+    ghostSpotlight.position.set(0, 3.2, 1.8);
+
+    ghostBeamCone = new THREE.Mesh(
+        new THREE.ConeGeometry(2.6, 4.2, 24, 1, true),
+        new THREE.MeshBasicMaterial({
+            color: 0xfff2cc,
+            transparent: true,
+            opacity: 0.14,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        })
+    );
+    ghostBeamCone.position.set(0, 2.1, 1.8);
+    actionPackGroup.add(ghostSpotlight, ghostBeamCone);
+
+    spawnGhostWordWave(0);
+}
+
+function spawnGhostWordWave(wordIdx) {
+    ghostEntities.forEach(g => actionPackGroup.remove(g.group));
+    ghostEntities = [];
+    ghostTargetLetterIdx = 0;
+
+    const wordObj = GHOST_WORDS[wordIdx % GHOST_WORDS.length];
+    currentGhostTargetWord = wordObj;
+    document.getElementById('action-question-title').textContent = `👻 알파벳 유령을 순서대로 포획하세요: "${wordObj.ko}" (${wordObj.en})`;
+    document.getElementById('action-question-sub').textContent = `첫 번째 알파벳 유령 [${wordObj.en[0]}]를 손전등으로 비춰 터치하세요!`;
+
+    wordObj.en.split('').forEach((ch, i) => {
+        const gGroup = new THREE.Group();
+        const gx = (nextSeededRandom() - 0.5) * 12.0;
+        const gz = (nextSeededRandom() - 0.5) * 9.5;
+        gGroup.position.set(gx, 0.95, gz);
+
+        // 입체 유령 3D 메시 (반구 머리 + 물결 스커트 + 프릴 + 양팔 + 장난꾸러기 혀 + 빛나는 눈)
         const ghostMat = new THREE.MeshPhysicalMaterial({
             color: 0xf5f6fa,
             emissive: 0x4834d4,
@@ -562,7 +611,6 @@ function setupGhostHuntArena() {
         const skirtBody = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.74, 0.85, 20, 1, true), ghostMat);
         skirtBody.position.y = -0.15;
 
-        // 하단 너울거리는 유령 프릴 6개
         for (let f = 0; f < 6; f++) {
             const fAng = (f / 6) * Math.PI * 2;
             const frill = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 8), ghostMat);
@@ -571,7 +619,6 @@ function setupGhostHuntArena() {
             gGroup.add(frill);
         }
 
-        // 양팔 & 장난꾸러기 혀
         [-1, 1].forEach(side => {
             const arm = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), ghostMat);
             arm.scale.set(1.45, 0.65, 0.75);
@@ -636,33 +683,35 @@ function setupSharkBridgeArena() {
     sea.position.y = -1.6;
     actionPackGroup.add(sea);
 
-    // 좌우 야자수 열대 섬 & 부표 기둥
+    // 좌우 야자수 열대 섬 장식
     [
         { x: -13, z: -3, r: 4.5, treeCol: 0x2ed573 },
-        { x: 13,  z: -5, r: 4.8, treeCol: 0x1dd1a1 },
-    // 수면 위로 삼각형 등지느러미 + 물결 링만 보이도록 배치 (원래 컨셉 복원)
-    [-1.0, -5.5, -9.5].forEach((sz, idx) => {
-        const shark = new THREE.Group();
-        shark.position.set(0, -1.58, sz);
+        { x: 13,  z: -5, r: 4.8, treeCol: 0x1dd1a1 }
+    ].forEach(isl => {
+        const islGroup = new THREE.Group();
+        islGroup.position.set(isl.x, -1.5, isl.z);
 
-        const dorsalFin = new THREE.Mesh(
-            new THREE.ConeGeometry(0.55, 1.35, 4),
-            new THREE.MeshStandardMaterial({ color: 0x2f3640, roughness: 0.35 })
+        const sand = new THREE.Mesh(
+            new THREE.CylinderGeometry(isl.r * 0.85, isl.r * 1.25, 1.2, 16),
+            new THREE.MeshStandardMaterial({ color: 0xf6e58d, roughness: 0.85 })
         );
-        dorsalFin.scale.set(1.25, 1.0, 0.32);
-        dorsalFin.rotation.z = -0.22;
-        dorsalFin.position.set(0, 0.58, 0);
+        sand.position.y = 0.4;
 
-        const rippleRing = new THREE.Mesh(
-            new THREE.RingGeometry(0.55, 0.85, 20),
-            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+        const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.38, 3.6, 8),
+            new THREE.MeshStandardMaterial({ color: 0x845422 })
         );
-        rippleRing.rotation.x = -Math.PI / 2;
-        rippleRing.position.y = 0.03;
+        trunk.position.y = 2.4;
 
-        shark.add(dorsalFin, rippleRing);
-        actionPackGroup.add(shark);
-        sharkMeshes.push({ group: shark, speed: 2.0 + idx * 0.45, phase: idx * 2.1, range: 6.4 });
+        const leaves = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(1.8, 1),
+            new THREE.MeshStandardMaterial({ color: isl.treeCol, roughness: 0.6 })
+        );
+        leaves.scale.set(1.4, 0.65, 1.4);
+        leaves.position.y = 4.3;
+
+        islGroup.add(sand, trunk, leaves);
+        actionPackGroup.add(islGroup);
     });
 
     // 출발 부두 & 결승 보물섬 아치
@@ -693,33 +742,29 @@ function setupSharkBridgeArena() {
     goalBanner.position.set(0, 3.1, -12.5);
     actionPackGroup.add(startDock, goalDock, goalBanner);
 
-    // 실제 상어 몸통 + 등지느러미 + 꼬리지느러미 3마리 순찰
+    // 수면 위로 삼각형 등지느러미 + 물결 링만 보이도록 배치
     [-1.0, -5.5, -9.5].forEach((sz, idx) => {
         const shark = new THREE.Group();
-        shark.position.set(0, -1.45, sz);
-
-        const body = new THREE.Mesh(
-            new THREE.ConeGeometry(0.65, 2.8, 12),
-            new THREE.MeshStandardMaterial({ color: 0x576574, roughness: 0.4 })
-        );
-        body.rotation.z = -Math.PI / 2;
+        shark.position.set(0, -1.58, sz);
 
         const dorsalFin = new THREE.Mesh(
-            new THREE.ConeGeometry(0.45, 1.15, 5),
-            new THREE.MeshStandardMaterial({ color: 0x222f3e })
+            new THREE.ConeGeometry(0.55, 1.35, 4),
+            new THREE.MeshStandardMaterial({ color: 0x2f3640, roughness: 0.35 })
         );
-        dorsalFin.position.set(0.1, 0.72, 0);
+        dorsalFin.scale.set(1.25, 1.0, 0.32);
+        dorsalFin.rotation.z = -0.22;
+        dorsalFin.position.set(0, 0.58, 0);
 
-        const tailFin = new THREE.Mesh(
-            new THREE.ConeGeometry(0.55, 1.0, 4),
-            new THREE.MeshStandardMaterial({ color: 0x222f3e })
+        const rippleRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.55, 0.85, 20),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
         );
-        tailFin.rotation.z = Math.PI / 2;
-        tailFin.position.set(-1.5, 0.25, 0);
+        rippleRing.rotation.x = -Math.PI / 2;
+        rippleRing.position.y = 0.03;
 
-        shark.add(body, dorsalFin, tailFin);
+        shark.add(dorsalFin, rippleRing);
         actionPackGroup.add(shark);
-        sharkMeshes.push({ group: shark, speed: 1.9 + idx * 0.45, phase: idx * 2.1, range: 6.2 });
+        sharkMeshes.push({ group: shark, speed: 2.0 + idx * 0.45, phase: idx * 2.1, range: 6.4 });
     });
 
     for (let s = 0; s < 5; s++) {
