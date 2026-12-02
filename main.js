@@ -1347,7 +1347,7 @@ function animate() {
 }
 
 window.onload = function () {
-    console.log("15");
+    console.log("16");
     initScene();
     initCharacterSelectUI();
     setupControls();
