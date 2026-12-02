@@ -349,10 +349,14 @@ function spawnBalloonWave(idx) {
         actionPackGroup.add(bGroup);
         balloonsList.push({
             group: bGroup,
+            baseX: bx,
+            baseZ: bz,
+            orbitRadius: 1.5 + nextSeededRandom() * 1.4,
+            orbitSpeed: (0.85 + nextSeededRandom() * 0.65) * (i % 2 === 0 ? 1 : -1),
             word: c.word,
             isCorrect: c.isCorrect,
             popped: false,
-            phase: i * 1.3
+            phase: i * 1.8
         });
     });
 }
@@ -361,21 +365,23 @@ function spawnBalloonWave(idx) {
 // 5. 🧊 무너지는 빙판 퀴즈 (ICE_TILE_DROP) - 북극 빙하 바다 배경
 // ==========================================
 function setupIceTileArena() {
-    scene.background = new THREE.Color(0x1e3799);
-    scene.fog = new THREE.Fog(0x1e3799, 28, 95);
+    scene.background = new THREE.Color(0x54a0ff);
+    scene.fog = new THREE.Fog(0x54a0ff, 35, 110);
     iceTiles = [];
     iceWaveIndex = 0;
     iceWaveState = 'MOVE';
 
+    // 수면을 빙판 바로 아래(-0.45)에 배치해 빙산이 바다 위에 자연스럽게 떠 있도록 구성
     const ocean = new THREE.Mesh(
-        new THREE.PlaneGeometry(200, 200),
-        new THREE.MeshStandardMaterial({ color: 0x0c2461, roughness: 0.28, metalness: 0.15 })
+        new THREE.PlaneGeometry(240, 240),
+        new THREE.MeshStandardMaterial({ color: 0x0abde3, roughness: 0.25, metalness: 0.15 })
     );
     ocean.rotation.x = -Math.PI / 2;
-    ocean.position.y = -3.8;
+    ocean.position.y = -0.45;
+    ocean.receiveShadow = true;
     actionPackGroup.add(ocean);
 
-    // 주변 떠다니는 빙산 & 얼음 봉우리
+    // 수면 위에 떠 있는 빙산 & 물결 테두리
     [
         { x: -13, z: -11, r: 4.5, h: 6.5 },
         { x: 14,  z: -10, r: 5.0, h: 7.5 },
@@ -384,17 +390,27 @@ function setupIceTileArena() {
         { x: 0,   z: -18, r: 7.0, h: 9.5 }
     ].forEach(berg => {
         const bGroup = new THREE.Group();
-        bGroup.position.set(berg.x, -3.5, berg.z);
+        bGroup.position.set(berg.x, -0.35, berg.z);
+
+        const waterFoam = new THREE.Mesh(
+            new THREE.RingGeometry(berg.r * 1.15, berg.r * 1.45, 24),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+        );
+        waterFoam.rotation.x = -Math.PI / 2;
+        waterFoam.position.y = -0.06;
+
         const base = new THREE.Mesh(
-            new THREE.CylinderGeometry(berg.r, berg.r * 1.25, 1.2, 7),
+            new THREE.CylinderGeometry(berg.r, berg.r * 1.25, 0.9, 7),
             new THREE.MeshStandardMaterial({ color: 0xdff9fb, roughness: 0.4 })
         );
+        base.position.y = 0.25;
+
         const peak = new THREE.Mesh(
             new THREE.ConeGeometry(berg.r * 0.75, berg.h, 6),
             new THREE.MeshPhysicalMaterial({ color: 0xc7ecee, roughness: 0.2, clearcoat: 0.8, flatShading: true })
         );
-        peak.position.y = berg.h / 2;
-        bGroup.add(base, peak);
+        peak.position.y = 0.5 + berg.h / 2;
+        bGroup.add(waterFoam, base, peak);
         actionPackGroup.add(bGroup);
     });
 
@@ -530,75 +546,75 @@ function setupGhostHuntArena() {
             new THREE.CylinderGeometry(0.22, 0.32, 2.2, 10),
             new THREE.MeshStandardMaterial({ color: 0x2f3542 })
         );
-        stand.position.set(cp.x, 1.1, cp.z);
-        const flame = new THREE.Mesh(
-            new THREE.SphereGeometry(0.22, 10, 10),
-            new THREE.MeshBasicMaterial({ color: 0xffa502 })
+        // 꼬리 달린 입체 유령 3D 메시 (반구 머리 + 물결 스커트 + 팔 + 빛나는 눈 + 유령 꼬리)
+        const ghostMat = new THREE.MeshPhysicalMaterial({
+            color: 0xf5f6fa,
+            emissive: 0x4834d4,
+            emissiveIntensity: 0.22,
+            transparent: true,
+            opacity: 0.88,
+            roughness: 0.25
+        });
+
+        const headDome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), ghostMat);
+        headDome.position.y = 0.25;
+
+        const skirtBody = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.74, 0.85, 20, 1, true), ghostMat);
+        skirtBody.position.y = -0.15;
+
+        // 하단 너울거리는 유령 프릴 6개
+        for (let f = 0; f < 6; f++) {
+            const fAng = (f / 6) * Math.PI * 2;
+            const frill = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 8), ghostMat);
+            frill.rotation.x = Math.PI;
+            frill.position.set(Math.cos(fAng) * 0.52, -0.68, Math.sin(fAng) * 0.52);
+            gGroup.add(frill);
+        }
+
+        // 양팔 & 장난꾸러기 혀
+        [-1, 1].forEach(side => {
+            const arm = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), ghostMat);
+            arm.scale.set(1.45, 0.65, 0.75);
+            arm.position.set(side * 0.76, 0.08, 0.15);
+            arm.rotation.z = side * 0.45;
+            gGroup.add(arm);
+        });
+
+        const tongue = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14, 10, 10),
+            new THREE.MeshStandardMaterial({ color: 0xff4757, roughness: 0.3 })
         );
-        flame.position.set(cp.x, 2.35, cp.z);
-        actionPackGroup.add(stand, flame);
-    });
+        tongue.scale.set(0.9, 1.3, 0.6);
+        tongue.position.set(0.06, -0.02, 0.58);
 
-    // 손전등 조명 & 반투명 원뿔 빔
-    ghostSpotlight = new THREE.PointLight(0xfff200, 3.0, 9.5);
-    ghostSpotlight.position.set(0, 3.0, 0);
-    actionPackGroup.add(ghostSpotlight);
-
-    ghostBeamCone = new THREE.Mesh(
-        new THREE.ConeGeometry(2.4, 4.2, 24, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xfff200, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
-    );
-    ghostBeamCone.position.set(0, 2.1, 0);
-    actionPackGroup.add(ghostBeamCone);
-
-    spawnGhostWordWave(0);
-}
-
-function spawnGhostWordWave(idx) {
-    ghostEntities.forEach(g => actionPackGroup.remove(g.group));
-    ghostEntities = [];
-    ghostTargetLetterIdx = 0;
-
-    const wObj = GHOST_WORDS[idx % GHOST_WORDS.length];
-    currentGhostTargetWord = wObj;
-    document.getElementById('action-question-title').textContent = `👻 영단어 유령 포획: "${wObj.ko}" (${wObj.en})`;
-    document.getElementById('action-question-sub').textContent = `손전등을 비춰 [${wObj.en[0]}] 알파벳 유령부터 순서대로 터치하세요!`;
-
-    wObj.en.split('').forEach((ch, i) => {
-        const gGroup = new THREE.Group();
-        const gx = (nextSeededRandom() - 0.5) * 11;
-        const gz = (nextSeededRandom() - 0.5) * 9;
-        gGroup.position.set(gx, 0.95, gz);
-
-        // 꼬리 달린 귀여운 유령 3D 메시
-        const body = new THREE.Mesh(
-            new THREE.SphereGeometry(0.62, 18, 18),
-            new THREE.MeshStandardMaterial({ color: 0xf5f6fa, transparent: true, opacity: 0.88, roughness: 0.3 })
-        );
-        body.scale.set(0.95, 1.18, 0.95);
-
-        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x141a2e });
-        const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), eyeMat);
-        leftEye.position.set(-0.2, 0.15, 0.55);
-        const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), eyeMat);
-        rightEye.position.set(0.2, 0.15, 0.55);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffd32a });
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x141a2e });
+        [-0.22, 0.22].forEach(ex => {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), eyeMat);
+            eye.position.set(ex, 0.24, 0.54);
+            const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), pupilMat);
+            pupil.position.set(ex, 0.24, 0.63);
+            gGroup.add(eye, pupil);
+        });
 
         const badge = new THREE.Mesh(
             new THREE.PlaneGeometry(1.4, 1.4),
             new THREE.MeshBasicMaterial({ map: makeTextBadgeTexture(ch, '#4834d4', '#ffd32a', 110), transparent: true })
         );
-        badge.position.y = 1.25;
+        badge.position.y = 1.45;
 
-        gGroup.add(body, leftEye, rightEye, badge);
+        gGroup.add(headDome, skirtBody, tongue, badge);
         actionPackGroup.add(gGroup);
         ghostEntities.push({
             group: gGroup,
+            bodyMat: ghostMat,
             letter: ch,
             index: i,
             caught: false,
-            vx: (nextSeededRandom() - 0.5) * 3.5,
-            vz: (nextSeededRandom() - 0.5) * 3.5,
-            phase: i * 1.1
+            vx: (nextSeededRandom() - 0.5) * 4.2,
+            vz: (nextSeededRandom() - 0.5) * 4.2,
+            phase: i * 1.1,
+            phaseOutTimer: 0
         });
     });
 }
@@ -624,29 +640,29 @@ function setupSharkBridgeArena() {
     [
         { x: -13, z: -3, r: 4.5, treeCol: 0x2ed573 },
         { x: 13,  z: -5, r: 4.8, treeCol: 0x1dd1a1 },
-        { x: -12, z: -15, r: 5.2, treeCol: 0xffa502 },
-        { x: 13,  z: -16, r: 5.0, treeCol: 0x2ed573 }
-    ].forEach(isl => {
-        const islGroup = new THREE.Group();
-        islGroup.position.set(isl.x, -1.6, isl.z);
-        const sand = new THREE.Mesh(
-            new THREE.CylinderGeometry(isl.r * 0.85, isl.r * 1.15, 1.3, 12),
-            new THREE.MeshStandardMaterial({ color: 0xfeca57, roughness: 0.85 })
+    // 수면 위로 삼각형 등지느러미 + 물결 링만 보이도록 배치 (원래 컨셉 복원)
+    [-1.0, -5.5, -9.5].forEach((sz, idx) => {
+        const shark = new THREE.Group();
+        shark.position.set(0, -1.58, sz);
+
+        const dorsalFin = new THREE.Mesh(
+            new THREE.ConeGeometry(0.55, 1.35, 4),
+            new THREE.MeshStandardMaterial({ color: 0x2f3640, roughness: 0.35 })
         );
-        sand.position.y = 0.65;
-        const trunk = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.24, 0.36, 3.2, 8),
-            new THREE.MeshStandardMaterial({ color: 0x834c24 })
+        dorsalFin.scale.set(1.25, 1.0, 0.32);
+        dorsalFin.rotation.z = -0.22;
+        dorsalFin.position.set(0, 0.58, 0);
+
+        const rippleRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.55, 0.85, 20),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
         );
-        trunk.position.y = 2.6;
-        const leaves = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(1.7, 1),
-            new THREE.MeshStandardMaterial({ color: isl.treeCol })
-        );
-        leaves.scale.set(1.4, 0.65, 1.4);
-        leaves.position.y = 4.3;
-        islGroup.add(sand, trunk, leaves);
-        actionPackGroup.add(islGroup);
+        rippleRing.rotation.x = -Math.PI / 2;
+        rippleRing.position.y = 0.03;
+
+        shark.add(dorsalFin, rippleRing);
+        actionPackGroup.add(shark);
+        sharkMeshes.push({ group: shark, speed: 2.0 + idx * 0.45, phase: idx * 2.1, range: 6.4 });
     });
 
     // 출발 부두 & 결승 보물섬 아치
@@ -1214,10 +1230,13 @@ window.updateAndRenderActionPackMinigame = function(dt, elapsed) {
         if (currentActionGameType === 'BALLOON_POP') {
             balloonsList.forEach(b => {
                 if (b.popped) return;
-                b.group.position.y = 2.25 + Math.sin(elapsed * 3.2 + b.phase) * 0.42;
+                const angle = elapsed * b.orbitSpeed + b.phase;
+                b.group.position.x = b.baseX + Math.cos(angle) * b.orbitRadius;
+                b.group.position.z = b.baseZ + Math.sin(angle) * b.orbitRadius;
+                b.group.position.y = 2.25 + Math.sin(elapsed * 3.5 + b.phase) * 0.42;
                 if (me && me.alive) {
                     const dist = Math.hypot(b.group.position.x - me.x, b.group.position.z - me.z);
-                    if (dist < 1.5 && me.y > 0.35) {
+                    if (dist < 1.6 && me.y > 0.35) {
                         window.handleActionPackLocalAction('JUMP');
                     }
                 }
@@ -1289,8 +1308,23 @@ window.updateAndRenderActionPackMinigame = function(dt, elapsed) {
                 g.group.position.x += g.vx * dt;
                 g.group.position.z += g.vz * dt;
                 g.group.position.y = 0.95 + Math.sin(elapsed * 4 + g.phase) * 0.22;
-                if (Math.abs(g.group.position.x) > 6.5) g.vx *= -1;
-                if (Math.abs(g.group.position.z) > 5.5) g.vz *= -1;
+                g.group.rotation.y = Math.atan2(g.vx, g.vz);
+
+                // 벽 통과(Phase-through) 기믹: 방 외곽 벽을 뚫고 반대편 벽에서 불쑥 나타남!
+                const wallLimitX = 8.4;
+                const wallLimitZ = 7.4;
+                const nearWall = Math.abs(g.group.position.x) > 7.1 || Math.abs(g.group.position.z) > 6.1;
+                if (nearWall) {
+                    g.bodyMat.opacity = 0.35;
+                } else {
+                    g.bodyMat.opacity = 0.88;
+                }
+
+                if (g.group.position.x > wallLimitX) g.group.position.x = -wallLimitX;
+                else if (g.group.position.x < -wallLimitX) g.group.position.x = wallLimitX;
+
+                if (g.group.position.z > wallLimitZ) g.group.position.z = -wallLimitZ;
+                else if (g.group.position.z < -wallLimitZ) g.group.position.z = wallLimitZ;
 
                 if (me && me.alive) {
                     const dist = Math.hypot(g.group.position.x - me.x, g.group.position.z - me.z);
