@@ -18,6 +18,8 @@ let lastLobbySyncTime = 0;
 let myLobbyRef = null;
 let cachedLobbyPlayers = {};
 
+const ACTION_PACK_TYPES = ['BALLOON_POP', 'ICE_TILE_DROP', 'GHOST_HUNT', 'SHARK_BRIDGE'];
+
 try {
     const app = initializeApp(firebaseConfig);
     db = getDatabase(app);
@@ -41,7 +43,7 @@ function subscribeLobbyPlayers() {
             window.onLobbyPlayersUpdated(allPlayers, myPlayerId);
         }
     }, (error) => {
-        console.error("❌ Firebase lobby_players 읽기 오류 (DB 규칙을 확인하세요!):", error);
+        console.error("❌ Firebase lobby_players 읽기 오류:", error);
     });
 }
 
@@ -192,6 +194,14 @@ window.syncRhythmPlayerState = function(code, stateObj) {
     });
 };
 
+window.syncActionPackPlayerState = function(code, stateObj) {
+    if (!db || !code) return;
+    update(ref(db, `rooms/${code}/minigameState/players/${myPlayerId}`), {
+        ...stateObj,
+        updatedAt: Date.now()
+    });
+};
+
 window.syncPlayerMinigameFinished = function(code) {
     if (!db || !code) return;
     update(ref(db, `rooms/${code}/minigameState/finishedPlayers`), {
@@ -271,49 +281,62 @@ function subscribeRoom(code) {
             }
         }
 
-        if (data.minigameState && data.minigameState.type === 'BOMB_DEFUSAL') {
+        if (data.minigameState) {
             const mg = data.minigameState;
-            if (mg.startId && mg.startId !== lastHandledMinigameStartId) {
-                lastHandledMinigameStartId = mg.startId;
-                if (typeof window.enterBombDefusalMinigame === 'function') {
-                    window.enterBombDefusalMinigame(mg.startedAt);
+            if (mg.type === 'BOMB_DEFUSAL') {
+                if (mg.startId && mg.startId !== lastHandledMinigameStartId) {
+                    lastHandledMinigameStartId = mg.startId;
+                    if (typeof window.enterBombDefusalMinigame === 'function') {
+                        window.enterBombDefusalMinigame(mg.startedAt);
+                    }
+                }
+                if (mg.scores && typeof window.onBombScoresUpdated === 'function') {
+                    window.onBombScoresUpdated(mg.scores);
+                }
+                if (typeof window.onMinigameFinishedPlayersUpdated === 'function') {
+                    window.onMinigameFinishedPlayersUpdated(mg.finishedPlayers || {});
+                }
+            } else if (mg.type === 'GRAMMAR_WALL') {
+                if (mg.startId && mg.startId !== lastHandledMinigameStartId) {
+                    lastHandledMinigameStartId = mg.startId;
+                    if (typeof window.enterGrammarWallMinigame === 'function') {
+                        window.enterGrammarWallMinigame(mg.seed || mg.startedAt);
+                    }
+                }
+                if (mg.players && typeof window.onWallPlayersUpdated === 'function') {
+                    window.onWallPlayersUpdated(mg.players);
+                }
+                if (typeof window.onMinigameFinishedPlayersUpdated === 'function') {
+                    window.onMinigameFinishedPlayersUpdated(mg.finishedPlayers || {});
+                }
+            } else if (mg.type === 'RHYTHM_STAGE') {
+                if (mg.startId && mg.startId !== lastHandledMinigameStartId) {
+                    lastHandledMinigameStartId = mg.startId;
+                    if (typeof window.enterRhythmStageMinigame === 'function') {
+                        window.enterRhythmStageMinigame(mg.seed || mg.startedAt);
+                    }
+                }
+                if (mg.players && typeof window.onRhythmPlayersUpdated === 'function') {
+                    window.onRhythmPlayersUpdated(mg.players);
+                }
+                if (typeof window.onMinigameFinishedPlayersUpdated === 'function') {
+                    window.onMinigameFinishedPlayersUpdated(mg.finishedPlayers || {});
+                }
+            } else if (ACTION_PACK_TYPES.includes(mg.type)) {
+                if (mg.startId && mg.startId !== lastHandledMinigameStartId) {
+                    lastHandledMinigameStartId = mg.startId;
+                    if (typeof window.enterActionPackMinigame === 'function') {
+                        window.enterActionPackMinigame(mg.type, mg.seed || mg.startedAt);
+                    }
+                }
+                if (mg.players && typeof window.onActionPackPlayersUpdated === 'function') {
+                    window.onActionPackPlayersUpdated(mg.players);
+                }
+                if (typeof window.onMinigameFinishedPlayersUpdated === 'function') {
+                    window.onMinigameFinishedPlayersUpdated(mg.finishedPlayers || {});
                 }
             }
-            if (mg.scores && typeof window.onBombScoresUpdated === 'function') {
-                window.onBombScoresUpdated(mg.scores);
-            }
-            if (typeof window.onMinigameFinishedPlayersUpdated === 'function') {
-                window.onMinigameFinishedPlayersUpdated(mg.finishedPlayers || {});
-            }
-        } else if (data.minigameState && data.minigameState.type === 'GRAMMAR_WALL') {
-            const mg = data.minigameState;
-            if (mg.startId && mg.startId !== lastHandledMinigameStartId) {
-                lastHandledMinigameStartId = mg.startId;
-                if (typeof window.enterGrammarWallMinigame === 'function') {
-                    window.enterGrammarWallMinigame(mg.seed || mg.startedAt);
-                }
-            }
-            if (mg.players && typeof window.onWallPlayersUpdated === 'function') {
-                window.onWallPlayersUpdated(mg.players);
-            }
-            if (typeof window.onMinigameFinishedPlayersUpdated === 'function') {
-                window.onMinigameFinishedPlayersUpdated(mg.finishedPlayers || {});
-            }
-        } else if (data.minigameState && data.minigameState.type === 'RHYTHM_STAGE') {
-            const mg = data.minigameState;
-            if (mg.startId && mg.startId !== lastHandledMinigameStartId) {
-                lastHandledMinigameStartId = mg.startId;
-                if (typeof window.enterRhythmStageMinigame === 'function') {
-                    window.enterRhythmStageMinigame(mg.seed || mg.startedAt);
-                }
-            }
-            if (mg.players && typeof window.onRhythmPlayersUpdated === 'function') {
-                window.onRhythmPlayersUpdated(mg.players);
-            }
-            if (typeof window.onMinigameFinishedPlayersUpdated === 'function') {
-                window.onMinigameFinishedPlayersUpdated(mg.finishedPlayers || {});
-            }
-        } else if (!data.minigameState) {
+        } else {
             if (window.isBombMinigameActive && typeof window.exitBombMinigameToRoom === 'function') {
                 window.exitBombMinigameToRoom(Boolean(data.ceremonyActive));
             }
@@ -322,6 +345,9 @@ function subscribeRoom(code) {
             }
             if (window.isRhythmMinigameActive && typeof window.exitRhythmMinigameToRoom === 'function') {
                 window.exitRhythmMinigameToRoom(Boolean(data.ceremonyActive));
+            }
+            if (window.isActionPackMinigameActive && typeof window.exitActionPackMinigameToRoom === 'function') {
+                window.exitActionPackMinigameToRoom(Boolean(data.ceremonyActive));
             }
             if (data.ceremonyActive && !window.isAwardCeremonyActive && typeof window.enterAwardCeremony === 'function') {
                 window.enterAwardCeremony();
